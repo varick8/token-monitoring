@@ -5,10 +5,11 @@
 // Data dikirim berkala ke /api/ingest di Vercel. Jika gagal, data ditahan di memori dan dicoba lagi.
 import http from 'node:http';
 import { loadConfig } from './config.mjs';
-import { usageRowsFromOtlp, sanitizeHook, decideBrake, Outbox } from './logic.mjs';
+import { usageRowsFromOtlp, sanitizeHook, decideBrake, readingsFromStatusline, Outbox } from './logic.mjs';
 
 const cfg = loadConfig();
-const state = { cumulative: new Map(), sessionProject: new Map() };
+const state = { cumulative: new Map(), sessionProject: new Map(), lastReading: new Map() };
+const READING_MIN_GAP_MS = 5 * 60_000; // bacaan yang sama tidak dikirim ulang sebelum ini
 const outbox = new Outbox();
 const BRAKE_MAX_AGE_MS = 10 * 60_000; // status rem lebih tua dari ini dianggap tidak aktif (fail open)
 let brake = { braked: false, lowPriority: [] };
@@ -73,6 +74,26 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, {});
     }
 
+    if (req.method === 'POST' && url.pathname === '/statusline') {
+      let payload;
+      try {
+        payload = JSON.parse(await readBody(req, 64 * 1024));
+      } catch {
+        return send(res, 400, { error: 'json' });
+      }
+      const now = Date.now();
+      const fresh = readingsFromStatusline(payload, now).filter((r) => {
+        const last = state.lastReading.get(r.quota_type);
+        const changed = !last || last.percent !== r.percent || last.reset_at !== r.reset_at;
+        const due = !last || now - last.t >= READING_MIN_GAP_MS;
+        if (!changed && !due) return false;
+        state.lastReading.set(r.quota_type, { percent: r.percent, reset_at: r.reset_at, t: now });
+        return true;
+      });
+      if (fresh.length > 0) outbox.push('readings', fresh);
+      return send(res, 200, { accepted: fresh.length });
+    }
+
     if (req.method === 'POST' && url.pathname === '/hook') {
       let payload;
       try {
@@ -108,7 +129,7 @@ async function flush() {
       const r = await fetch(`${cfg.appUrl}/api/ingest`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${cfg.ingestToken}` },
-        body: JSON.stringify({ usage: batch.usage, incidents: batch.incidents }),
+        body: JSON.stringify({ usage: batch.usage, incidents: batch.incidents, readings: batch.readings }),
         signal: AbortSignal.timeout(20_000),
       });
       if (!r.ok) throw new Error(`ingest HTTP ${r.status}`);

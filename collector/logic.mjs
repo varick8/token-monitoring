@@ -112,36 +112,63 @@ export function decideBrake(status, projectName) {
 }
 
 /** Antrean dengan batas ukuran. Item terlama dibuang jika penuh. */
+const KINDS = ['usage', 'incidents', 'readings'];
+
+/** Bacaan kuota dari JSON status line Claude Code. Hanya ada untuk pelanggan Pro/Max dan setelah respons pertama. */
+export function readingsFromStatusline(payload, now = Date.now()) {
+  const rl = payload?.rate_limits;
+  if (!rl || typeof rl !== 'object') return [];
+  const out = [];
+  for (const [key, quotaType] of [['five_hour', '5h'], ['seven_day', 'weekly']]) {
+    const w = rl[key];
+    if (!w || typeof w !== 'object') continue;
+    const percent = Number(w.used_percentage);
+    const resetsAt = Number(w.resets_at);
+    if (!Number.isFinite(percent) || percent < 0 || percent > 100) continue;
+    if (!Number.isFinite(resetsAt) || resetsAt <= 0) continue;
+    out.push({
+      quota_type: quotaType,
+      percent: Math.round(percent * 100) / 100,
+      reset_at: new Date(resetsAt * 1000).toISOString(),
+      recorded_at: new Date(now).toISOString(),
+    });
+  }
+  return out;
+}
+
 export class Outbox {
   constructor(max = 20000) {
     this.max = max;
-    this.usage = [];
-    this.incidents = [];
+    this.q = Object.fromEntries(KINDS.map((k) => [k, []]));
     this.dropped = 0;
   }
   size() {
-    return this.usage.length + this.incidents.length;
+    return KINDS.reduce((n, k) => n + this.q[k].length, 0);
   }
   push(kind, rows) {
-    const list = kind === 'usage' ? this.usage : this.incidents;
-    list.push(...rows);
+    this.q[kind].push(...rows);
+    this.trim();
+  }
+  /** Buang item terlama dari jenis yang paling banyak antrean-nya. */
+  trim() {
     while (this.size() > this.max) {
-      if (this.usage.length >= this.incidents.length) this.usage.shift();
-      else this.incidents.shift();
+      const biggest = KINDS.reduce((a, b) => (this.q[b].length > this.q[a].length ? b : a));
+      this.q[biggest].shift();
       this.dropped += 1;
     }
   }
   /** Ambil paling banyak `limit` item per jenis untuk satu kiriman. */
   take(limit = 500) {
-    return { usage: this.usage.splice(0, limit), incidents: this.incidents.splice(0, limit) };
+    return Object.fromEntries(KINDS.map((k) => [k, this.q[k].splice(0, limit)]));
   }
-  restore({ usage, incidents }) {
-    this.usage.unshift(...usage);
-    this.incidents.unshift(...incidents);
-    while (this.size() > this.max) {
-      if (this.usage.length >= this.incidents.length) this.usage.shift();
-      else this.incidents.shift();
-      this.dropped += 1;
-    }
+  restore(batch) {
+    for (const k of KINDS) this.q[k].unshift(...(batch[k] ?? []));
+    this.trim();
+  }
+  get usage() {
+    return this.q.usage;
+  }
+  get incidents() {
+    return this.q.incidents;
   }
 }

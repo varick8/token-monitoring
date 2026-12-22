@@ -118,6 +118,16 @@ Pengumpul berjalan di komputer developer, hanya di `127.0.0.1`. Butuh Node.js 22
 }
 ```
 
+4. Persentase kuota otomatis (opsional, hanya pelanggan Pro/Max). Tambahkan `statusLine` ke `~/.claude/settings.json`. Jika sudah ada `statusLine` lain, jangan ditimpa. Pilih salah satu dan gabungkan secara manual:
+
+```json
+{
+  "statusLine": { "type": "command", "command": "node C:/Kerja/token-monitoring/collector/statusline.mjs" }
+}
+```
+
+Script ini meneruskan hanya `rate_limits` (persentase dan waktu reset 5 jam dan mingguan) ke pengumpul. Bacaan yang sama tidak dikirim ulang dalam 5 menit kecuali berubah. Bacaan muncul setelah respons API pertama tiap sesi. Jika pengumpul tidak jalan, status line tetap tampil tanpa error.
+
 Catatan:
 - Berkas `settings.json` yang sudah ada harus digabung, jangan ditimpa. Simpan cadangannya dulu.
 - Pengaturan ini berlaku untuk semua sesi Claude Code di komputer itu.
@@ -125,5 +135,7 @@ Catatan:
 - Pembatalan: hapus blok `env` dan `hooks` yang ditambahkan, lalu hentikan pengumpul.
 
 Uji: `npm test` menjalankan uji logika dan uji integrasi pengumpul dengan penerima tiruan.
+
+Keterbatasan yang belum diuji: bidang `rate_limits` pada status line belum diuji dengan Claude Code sungguhan di Windows.
 
 Keterbatasan yang belum diuji: format `StopFailure` dideteksi dengan mencari teks `rate_limit` di payload hook, karena dokumentasi belum memastikan nama bidang jenis galat. Uji dengan kejadian sungguhan sebelum mengandalkannya.

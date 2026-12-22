@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { usageRowsFromOtlp, sanitizeHook, decideBrake, projectNameFromCwd, Outbox } from './logic.mjs';
+import { usageRowsFromOtlp, sanitizeHook, decideBrake, projectNameFromCwd, readingsFromStatusline, Outbox } from './logic.mjs';
 
 const attrs = (o) =>
   Object.entries(o).map(([key, v]) => ({ key, value: typeof v === 'number' ? { intValue: String(v) } : { stringValue: v } }));
@@ -104,4 +104,23 @@ test('antrean membuang item terlama saat penuh dan bisa dikembalikan', () => {
   const batch = box.take(10);
   box.restore(batch);
   assert.equal(box.size(), 3);
+});
+
+test('bacaan status line: rate_limits diubah menjadi bacaan 5 jam dan mingguan', () => {
+  const now = Date.parse('2026-12-22T10:00:00Z');
+  const rows = readingsFromStatusline(
+    { rate_limits: { five_hour: { used_percentage: 78.4, resets_at: 1798000000 }, seven_day: { used_percentage: 42, resets_at: 1798500000 } } },
+    now,
+  );
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].quota_type, '5h');
+  assert.equal(rows[0].percent, 78.4);
+  assert.equal(rows[0].reset_at, new Date(1798000000 * 1000).toISOString());
+  assert.equal(rows[1].quota_type, 'weekly');
+});
+
+test('bacaan status line: tanpa rate_limits atau nilai tidak valid diabaikan', () => {
+  assert.deepEqual(readingsFromStatusline({}), []);
+  assert.deepEqual(readingsFromStatusline({ rate_limits: { five_hour: { used_percentage: 130, resets_at: 1798000000 } } }), []);
+  assert.deepEqual(readingsFromStatusline({ rate_limits: { seven_day: { used_percentage: 10 } } }), []);
 });

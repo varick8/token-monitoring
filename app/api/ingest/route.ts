@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   const userId = process.env.INGEST_USER_ID;
   if (!userId) return json({ error: 'INGEST_USER_ID belum diatur' }, 500);
 
-  let body: { usage?: unknown; incidents?: unknown };
+  let body: { usage?: unknown; incidents?: unknown; readings?: unknown };
   try {
     body = (await req.json()) as typeof body;
   } catch {
@@ -39,7 +39,8 @@ export async function POST(req: Request) {
   }
   const usageIn = Array.isArray(body.usage) ? body.usage : [];
   const incidentsIn = Array.isArray(body.incidents) ? body.incidents : [];
-  if (usageIn.length > MAX_ITEMS || incidentsIn.length > MAX_ITEMS) {
+  const readingsIn = Array.isArray(body.readings) ? body.readings : [];
+  if (usageIn.length > MAX_ITEMS || incidentsIn.length > MAX_ITEMS || readingsIn.length > MAX_ITEMS) {
     return json({ error: `Maksimal ${MAX_ITEMS} item per jenis` }, 413);
   }
 
@@ -101,6 +102,23 @@ export async function POST(req: Request) {
     });
   }
 
+  // Bacaan kuota dari status line Claude Code (pelanggan Pro/Max). Tidak ada proyek yang ikut.
+  const readingRows: Record<string, unknown>[] = [];
+  for (const [i, raw] of readingsIn.entries()) {
+    const r = raw as Record<string, unknown>;
+    if ((r.quota_type !== '5h' && r.quota_type !== 'weekly') || typeof r.percent !== 'number' || !(r.percent >= 0 && r.percent <= 100) || !isIso(r.reset_at)) {
+      return json({ error: `readings[${i}] tidak valid` }, 400);
+    }
+    readingRows.push({
+      user_id: userId,
+      quota_type: r.quota_type,
+      percent: r.percent,
+      reset_at: r.reset_at,
+      recorded_at: isIso(r.recorded_at) ? r.recorded_at : new Date().toISOString(),
+      source: 'hook',
+    });
+  }
+
   const sb = createAdminClient();
 
   // Petakan nama proyek ke id, buat proyek yang belum ada.
@@ -137,5 +155,10 @@ export async function POST(req: Request) {
     if (error) return json({ error: error.message }, 500);
   }
 
-  return json({ ok: true, usage: usageRows.length, incidents: incidentRows.length });
+  if (readingRows.length > 0) {
+    const { error } = await sb.from('tam_quota_reading').insert(readingRows);
+    if (error) return json({ error: error.message }, 500);
+  }
+
+  return json({ ok: true, usage: usageRows.length, incidents: incidentRows.length, readings: readingRows.length });
 }

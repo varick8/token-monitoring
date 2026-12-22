@@ -12,9 +12,9 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-const input = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-600';
+const input = 'mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-600';
 const card = 'rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200';
-const btn = 'rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700';
+const btn = 'rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700';
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
   const { ok, err } = await searchParams;
@@ -70,15 +70,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <div className="flex items-center gap-2">
                   <form action={setProjectPriority} className="flex items-center gap-2">
                     <input type="hidden" name="id" value={p.id} />
-                    <select name="priority" defaultValue={p.priority} className="rounded-lg border border-slate-300 px-2 py-1">
+                    <select name="priority" defaultValue={p.priority} className="rounded-xl border border-slate-300 px-2 py-1">
                       <option value="tinggi">Prioritas tinggi</option>
                       <option value="rendah">Prioritas rendah</option>
                     </select>
-                    <button className="rounded-lg border border-slate-300 px-3 py-1 hover:bg-slate-50">Ubah</button>
+                    <button className="rounded-xl border border-slate-300 px-3 py-1 hover:bg-slate-50">Ubah</button>
                   </form>
                   <form action={deleteProject}>
                     <input type="hidden" name="id" value={p.id} />
-                    <button className="rounded-lg px-3 py-1 text-red-600 hover:bg-red-50">Hapus</button>
+                    <button className="rounded-xl px-3 py-1 text-red-600 hover:bg-red-50">Hapus</button>
                   </form>
                 </div>
               </li>
@@ -108,13 +108,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           setiap hari.
         </p>
         <div className="mt-3 flex flex-wrap gap-2 text-sm">
-          <a href="/api/export?dataset=readings" className="rounded-lg border border-slate-300 px-3 py-2 hover:bg-slate-50">
+          <a href="/api/export?dataset=readings" className="rounded-xl border border-slate-300 px-3 py-2 hover:bg-slate-50">
             Ekspor bacaan
           </a>
-          <a href="/api/export?dataset=incidents" className="rounded-lg border border-slate-300 px-3 py-2 hover:bg-slate-50">
+          <a href="/api/export?dataset=incidents" className="rounded-xl border border-slate-300 px-3 py-2 hover:bg-slate-50">
             Ekspor kejadian
           </a>
-          <a href="/api/export?dataset=usage" className="rounded-lg border border-slate-300 px-3 py-2 hover:bg-slate-50">
+          <a href="/api/export?dataset=usage" className="rounded-xl border border-slate-300 px-3 py-2 hover:bg-slate-50">
             Ekspor pemakaian
           </a>
         </div>
@@ -124,7 +124,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <span className="text-slate-600">Hapus semua data. Ketik HAPUS untuk konfirmasi.</span>
             <input name="confirm" required autoComplete="off" className={input} />
           </label>
-          <button className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">
+          <button className="rounded-xl bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">
             Hapus semua
           </button>
         </form>

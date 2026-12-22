@@ -6,7 +6,7 @@ import { addReading, addIncident, markResumed, addProjectFromUsage, setIncidentQ
 
 export const dynamic = 'force-dynamic';
 
-const input = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-600';
+const input = 'mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-600';
 const card = 'rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200';
 
 export default async function UsagePage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
@@ -47,7 +47,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
             <span className="text-slate-600">Waktu reset (WIB)</span>
             <input name="reset_at" type="datetime-local" required className={input} />
           </label>
-          <button className="w-full rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700">
+          <button className="w-full rounded-xl bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700">
             Simpan bacaan
           </button>
         </form>
@@ -80,7 +80,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
               ))}
             </select>
           </label>
-          <button className="w-full rounded-lg bg-slate-900 px-4 py-2 font-medium text-white hover:bg-slate-700">
+          <button className="w-full rounded-xl bg-slate-900 px-4 py-2 font-medium text-white hover:bg-slate-700">
             Catat kejadian
           </button>
         </form>
@@ -91,7 +91,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
           <span className="text-slate-600">Tambah proyek</span>
           <input name="name" required maxLength={100} className={input} placeholder="nama folder proyek" />
         </label>
-        <button className="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50">Tambah</button>
+        <button className="rounded-xl border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50">Tambah</button>
       </form>
 
       <section className={`${card} mt-4`}>
@@ -111,17 +111,17 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
                 {i.quota_type === null ? (
                   <form action={setIncidentQuota} className="flex items-center gap-2">
                     <input type="hidden" name="id" value={i.id} />
-                    <select name="quota_type" className="rounded-lg border border-slate-300 px-2 py-1 text-xs" defaultValue="5h">
+                    <select name="quota_type" className="rounded-xl border border-slate-300 px-2 py-1 text-xs" defaultValue="5h">
                       <option value="5h">Sesi 5 jam</option>
                       <option value="weekly">Mingguan</option>
                     </select>
-                    <button className="rounded-lg border border-slate-300 px-3 py-1 text-xs hover:bg-slate-50">Simpan</button>
+                    <button className="rounded-xl border border-slate-300 px-3 py-1 text-xs hover:bg-slate-50">Simpan</button>
                   </form>
                 ) : null}
                 {i.resumed_at ? null : (
                   <form action={markResumed}>
                     <input type="hidden" name="id" value={i.id} />
-                    <button className="rounded-lg border border-slate-300 px-3 py-1 text-xs hover:bg-slate-50">
+                    <button className="rounded-xl border border-slate-300 px-3 py-1 text-xs hover:bg-slate-50">
                       Tandai sudah lanjut
                     </button>
                   </form>

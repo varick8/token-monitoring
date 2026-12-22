@@ -1,7 +1,7 @@
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { loadReadings, loadSettings } from '@/lib/data';
 import {
-  QUOTA_LABEL,
   QUOTA_TYPES,
   alertsFor,
   forecast,
@@ -9,82 +9,135 @@ import {
   formatWib,
   type Forecast,
   type QuotaType,
+  type Reading,
 } from '@/lib/quota';
 import { AlertNotifier, type NotifiableAlert } from '@/components/alert-notifier';
 
 export const dynamic = 'force-dynamic';
 
-function QuotaCard({ f, now }: { f: Forecast; now: Date }) {
-  const label = QUOTA_LABEL[f.quotaType];
-  const shown = f.estimatedPercent;
-  const barColor = f.periodEnded
-    ? 'bg-slate-300'
-    : (shown ?? 0) >= 90
-      ? 'bg-red-500'
-      : (shown ?? 0) >= 70
-        ? 'bg-amber-500'
-        : 'bg-blue-600';
+const TREND_DAYS = 7;
+
+function ring(percent: number) {
+  const r = 34;
+  const c = 2 * Math.PI * r;
+  const p = Math.max(0, Math.min(100, percent));
+  return { r, c, offset: c - (p / 100) * c };
+}
+
+function barColor(p: number) {
+  if (p >= 90) return 'text-red-500';
+  if (p >= 70) return 'text-amber-500';
+  return 'text-blue-600';
+}
+
+function StatCard({
+  title,
+  icon,
+  tone,
+  children,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  tone: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="flex items-center gap-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${tone}`}>{icon}</div>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs text-slate-500">{title}</p>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+function UsageRing({ f }: { f: Forecast }) {
+  const p = f.estimatedPercent ?? 0;
+  const { r, c, offset } = ring(p);
+  return (
+    <div className="relative h-20 w-20 shrink-0">
+      <svg viewBox="0 0 80 80" className="h-20 w-20 -rotate-90">
+        <circle cx="40" cy="40" r={r} fill="none" strokeWidth="7" className="stroke-slate-100" />
+        <circle
+          cx="40"
+          cy="40"
+          r={r}
+          fill="none"
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={offset}
+          className={`stroke-current ${barColor(p)}`}
+        />
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center text-sm font-semibold tabular-nums">
+        {Math.round(p)}%
+      </span>
+    </div>
+  );
+}
+
+function Trend({ readings, now }: { readings: Reading[]; now: Date }) {
+  const W = 600;
+  const H = 200;
+  const start = now.getTime() - TREND_DAYS * 24 * 3600_000;
+  const series: { q: QuotaType; color: string; pts: string }[] = (
+    [
+      ['5h', '#2563eb'],
+      ['weekly', '#8b5cf6'],
+    ] as const
+  ).map(([q, color]) => {
+    const rows = readings
+      .filter((r) => r.quotaType === q && r.recordedAt.getTime() >= start)
+      .sort((a, b) => a.recordedAt.getTime() - b.recordedAt.getTime());
+    const pts = rows
+      .map((r) => {
+        const x = ((r.recordedAt.getTime() - start) / (TREND_DAYS * 24 * 3600_000)) * W;
+        const y = H - (Math.min(100, r.percent) / 100) * H;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(' ');
+    return { q, color, pts };
+  });
+  const hasData = series.some((s) => s.pts.length > 0);
 
   return (
     <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
       <div className="flex items-center justify-between">
-        <h2 className="font-semibold">{label}</h2>
-        {f.latest && !f.periodEnded ? (
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
-            {f.dataLabel}
-          </span>
-        ) : null}
+        <h2 className="font-semibold">Tren penggunaan</h2>
+        <div className="flex gap-3 text-xs text-slate-500">
+          <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-blue-600" />5 jam</span>
+          <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-violet-500" />Mingguan</span>
+        </div>
       </div>
-
-      {f.periodEnded ? (
-        <p className="mt-4 text-sm text-slate-600">
-          Periode sebelumnya sudah reset. Isi bacaan baru dari halaman Usage Claude di menu Isian.
-        </p>
+      {hasData ? (
+        <svg viewBox={`0 0 ${W} ${H}`} className="mt-4 h-52 w-full overflow-visible" preserveAspectRatio="none">
+          {[0, 50, 100].map((g) => (
+            <line key={g} x1="0" x2={W} y1={H - (g / 100) * H} y2={H - (g / 100) * H} className="stroke-slate-100" />
+          ))}
+          {series.map((s) =>
+            s.pts ? (
+              <polyline
+                key={s.q}
+                points={s.pts}
+                fill="none"
+                strokeWidth="3"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                style={{ stroke: s.color }}
+                vectorEffect="non-scaling-stroke"
+              />
+            ) : null,
+          )}
+        </svg>
       ) : (
-        <>
-          <p className="mt-3 text-4xl font-bold tabular-nums">{Math.round(shown ?? 0)}%</p>
-          <p className="text-xs text-slate-500">
-            {f.dataLabel === 'estimasi' ? 'Estimasi sekarang' : 'Perkiraan sekarang'} · sisa{' '}
-            {Math.max(0, 100 - Math.round(shown ?? 0))}%
-          </p>
-          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100">
-            <div className={`h-full ${barColor}`} style={{ width: `${Math.min(100, shown ?? 0)}%` }} />
-          </div>
-
-          <dl className="mt-4 space-y-2 text-sm">
-            <div className="flex justify-between gap-2">
-              <dt className="text-slate-500">Bacaan terakhir</dt>
-              <dd className="text-right">
-                {f.latest ? `${f.latest.percent}% · ${formatWib(f.latest.recordedAt)}` : '-'}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-slate-500">Reset</dt>
-              <dd className="text-right">
-                {f.latest
-                  ? `${formatWib(f.latest.resetAt)} (${formatDuration(f.latest.resetAt.getTime() - now.getTime())} lagi)`
-                  : '-'}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-2">
-              <dt className="text-slate-500">Prediksi habis</dt>
-              <dd className="text-right">
-                {f.ratePerHour === null
-                  ? 'Perlu minimal 2 bacaan'
-                  : f.reachesResetFirst
-                    ? 'Cukup sampai reset'
-                    : `${formatWib(f.exhaustAt!)} (${f.dataLabel})`}
-              </dd>
-            </div>
-          </dl>
-
-          {f.needsRefresh ? (
-            <p className="mt-4 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
-              Bacaan sudah lebih dari 8 jam. Isi ulang agar estimasi akurat.
-            </p>
-          ) : null}
-        </>
+        <p className="mt-6 text-sm text-slate-500">Belum ada bacaan 7 hari terakhir. Isi di menu Isian.</p>
       )}
+      <div className="mt-2 flex justify-between text-xs text-slate-400">
+        <span>{formatWib(new Date(start))}</span>
+        <span>{formatWib(now)}</span>
+      </div>
     </section>
   );
 }
@@ -103,6 +156,8 @@ export default async function DashboardPage() {
   const incidents30d = incidentRes.count ?? 0;
 
   const forecasts = QUOTA_TYPES.map((q: QuotaType) => forecast(readings, q, now));
+  const fiveH = forecasts.find((f) => f.quotaType === '5h')!;
+  const weekly = forecasts.find((f) => f.quotaType === 'weekly')!;
   const alerts: NotifiableAlert[] = forecasts.flatMap((f) =>
     alertsFor(f, { warn: settings.warn, critical: settings.critical }).map((a) => ({
       key: `${a.kind}-${f.quotaType}-${f.latest?.resetAt.toISOString() ?? 'none'}`,
@@ -111,48 +166,100 @@ export default async function DashboardPage() {
     })),
   );
 
+  const resetLeft = fiveH.latest ? fiveH.latest.resetAt.getTime() - now.getTime() : null;
+
   return (
     <div>
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold">Dasbor</h1>
-        <p className="text-sm text-slate-500">Sisa kuota dalam WIB. Angka berlabel estimasi bukan bacaan asli.</p>
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">Dasbor</h1>
+          <p className="text-sm text-slate-500">Sisa kuota dalam WIB. Angka berlabel estimasi bukan bacaan asli.</p>
+        </div>
+        <p className="rounded-full bg-white px-3 py-1 text-xs text-slate-500 ring-1 ring-slate-200">
+          Diperbarui {formatWib(now)}
+        </p>
       </header>
 
       <AlertNotifier alerts={alerts} />
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {forecasts.map((f) => (
-          <QuotaCard key={f.quotaType} f={f} now={now} />
-        ))}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard title="Penggunaan 5 jam" tone="bg-blue-50" icon={<UsageRing f={fiveH} />}>
+          <p className="mt-1 text-2xl font-bold tabular-nums">
+            {fiveH.periodEnded || !fiveH.latest ? '-' : `${(fiveH.estimatedPercent ?? 0).toFixed(1)}%`}
+          </p>
+          <p className="text-xs text-slate-500">{fiveH.dataLabel}</p>
+        </StatCard>
+
+        <StatCard title="Reset berikutnya" tone="bg-violet-50" icon={<span className="text-violet-600">◷</span>}>
+          <p className="mt-1 text-2xl font-bold">
+            {resetLeft !== null && resetLeft > 0 ? `${formatDuration(resetLeft)}` : '-'}
+          </p>
+          <p className="text-xs text-slate-500">
+            {fiveH.latest ? `(${formatWib(fiveH.latest.resetAt)})` : 'Belum ada bacaan'}
+          </p>
+        </StatCard>
+
+        <StatCard title="Penggunaan mingguan" tone="bg-emerald-50" icon={<span className="text-emerald-600">▦</span>}>
+          <p className="mt-1 text-2xl font-bold tabular-nums">
+            {weekly.periodEnded || !weekly.latest ? '-' : `${(weekly.estimatedPercent ?? 0).toFixed(1)}%`}
+          </p>
+          <p className="text-xs text-slate-500">{weekly.dataLabel}</p>
+        </StatCard>
+
+        <StatCard title="Kejadian kuota habis" tone="bg-amber-50" icon={<span className="text-amber-500">⚠</span>}>
+          <p className="mt-1 text-2xl font-bold tabular-nums">{incidents30d}</p>
+          <p className="text-xs text-slate-500">30 hari terakhir</p>
+        </StatCard>
       </div>
 
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
+      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+        <div className="xl:col-span-2">
+          <Trend readings={readings} now={now} />
+        </div>
+
         <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-          <h2 className="font-semibold">Peringatan aktif</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Peringatan</h2>
+            <Link href="/insights" className="text-xs text-blue-600 hover:underline">Lihat semua</Link>
+          </div>
           {alerts.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-500">Tidak ada peringatan untuk periode ini.</p>
+            <p className="mt-4 text-sm text-slate-500">Tidak ada peringatan untuk periode ini.</p>
           ) : (
-            <ul className="mt-3 space-y-3">
+            <ul className="mt-4 space-y-3">
               {alerts.map((a) => (
-                <li key={a.key} className="rounded-lg bg-slate-50 p-3 text-sm">
-                  <p className="font-medium">{a.title}</p>
-                  <p className="text-slate-600">{a.body}</p>
+                <li key={a.key} className="flex gap-3 rounded-xl bg-slate-50 p-3 text-sm">
+                  <span className="mt-0.5 text-amber-500">⚠</span>
+                  <div>
+                    <p className="font-medium">{a.title}</p>
+                    <p className="text-slate-600">{a.body}</p>
+                  </div>
                 </li>
               ))}
             </ul>
           )}
-        </section>
-
-        <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-          <h2 className="font-semibold">Ringkasan</h2>
-          <p className="mt-3 text-3xl font-bold tabular-nums">{incidents30d}</p>
-          <p className="text-sm text-slate-500">Kejadian kuota habis dalam 30 hari terakhir.</p>
-          <p className="mt-4 text-sm text-slate-600">
-            Ambang peringatan: {settings.warn}% dan {settings.critical}%.{' '}
-            {settings.brake ? 'Rem otomatis aktif.' : 'Rem otomatis mati.'}
+          <p className="mt-4 text-xs text-slate-500">
+            Ambang: {settings.warn}% dan {settings.critical}%. {settings.brake ? 'Rem otomatis aktif.' : 'Rem otomatis mati.'}
           </p>
         </section>
       </div>
+
+      <section className="mt-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+        <h2 className="font-semibold">Aksi cepat</h2>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <Link href="/usage" className="rounded-xl bg-blue-50 p-4 text-sm font-medium text-blue-700 hover:bg-blue-100">
+            Isi bacaan
+            <span className="mt-1 block text-xs font-normal text-slate-500">Catat sisa kuota sekarang</span>
+          </Link>
+          <Link href="/insights" className="rounded-xl bg-violet-50 p-4 text-sm font-medium text-violet-700 hover:bg-violet-100">
+            Lihat insight
+            <span className="mt-1 block text-xs font-normal text-slate-500">Pola pemakaian 30 hari</span>
+          </Link>
+          <Link href="/settings" className="rounded-xl bg-emerald-50 p-4 text-sm font-medium text-emerald-700 hover:bg-emerald-100">
+            Atur ambang
+            <span className="mt-1 block text-xs font-normal text-slate-500">Peringatan dan rem otomatis</span>
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }

@@ -71,6 +71,19 @@ export async function markResumed(formData: FormData) {
   done('Pekerjaan dicatat sudah dilanjutkan.');
 }
 
+export async function setIncidentQuota(formData: FormData) {
+  const id = String(formData.get('id') ?? '');
+  if (!UUID.test(id)) done('ID kejadian tidak valid.', false);
+  const q = parseQuotaType(formData.get('quota_type'));
+  if (!q.ok) done(q.error, false);
+  const sb = await createClient();
+  const { error } = await sb.from('tam_incident').update({ quota_type: q.value }).eq('id', id);
+  if (error) done(`Gagal memperbarui: ${error.message}`, false);
+  revalidatePath('/usage');
+  revalidatePath('/dashboard');
+  done('Jenis kuota kejadian disimpan.');
+}
+
 export async function addProjectFromUsage(formData: FormData) {
   const name = parseProjectName(formData.get('name'));
   if (!name.ok) done(name.error, false);

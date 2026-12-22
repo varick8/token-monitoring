@@ -1,0 +1,7 @@
+{
+  "appUrl": "https://GANTI-DENGAN-DOMAIN-VERCEL-ANDA",
+  "ingestToken": "SAMA-DENGAN-INGEST_TOKEN-DI-VERCEL",
+  "localToken": "BUAT-ACAK-LAIN-UNTUK-PENGUMPUL-LOKAL",
+  "port": 4318,
+  "flushSeconds": 60
+}

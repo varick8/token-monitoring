@@ -2,7 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 import { loadProjects } from '@/lib/data';
 import { Flash } from '@/components/flash';
 import { formatWib } from '@/lib/quota';
-import { addReading, addIncident, markResumed, addProjectFromUsage } from './actions';
+import { addReading, addIncident, markResumed, addProjectFromUsage, setIncidentQuota } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +14,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
   const sb = await createClient();
   const [readingsRes, incidentsRes, projects] = await Promise.all([
     sb.from('tam_quota_reading').select('id,quota_type,percent,reset_at,recorded_at,source').order('recorded_at', { ascending: false }).limit(50),
-    sb.from('tam_incident').select('id,quota_type,exhausted_at,reset_at,resumed_at').order('exhausted_at', { ascending: false }).limit(20),
+    sb.from('tam_incident').select('id,quota_type,exhausted_at,reset_at,resumed_at,source').order('exhausted_at', { ascending: false }).limit(20),
     loadProjects(sb),
   ]);
   const readings = readingsRes.data ?? [];
@@ -103,9 +103,21 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
             {incidents.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span>
-                  {i.quota_type === '5h' ? 'Sesi 5 jam' : 'Mingguan'} habis {formatWib(new Date(i.exhausted_at))}
+                  {i.quota_type === null ? 'Kuota belum ditentukan' : i.quota_type === '5h' ? 'Sesi 5 jam' : 'Mingguan'}{' '}
+                  habis {formatWib(new Date(i.exhausted_at))}
+                  {i.source === 'hook' ? ' (dari hook)' : ''}
                   {i.resumed_at ? ` · lanjut ${formatWib(new Date(i.resumed_at))}` : ''}
                 </span>
+                {i.quota_type === null ? (
+                  <form action={setIncidentQuota} className="flex items-center gap-2">
+                    <input type="hidden" name="id" value={i.id} />
+                    <select name="quota_type" className="rounded-lg border border-slate-300 px-2 py-1 text-xs" defaultValue="5h">
+                      <option value="5h">Sesi 5 jam</option>
+                      <option value="weekly">Mingguan</option>
+                    </select>
+                    <button className="rounded-lg border border-slate-300 px-3 py-1 text-xs hover:bg-slate-50">Simpan</button>
+                  </form>
+                ) : null}
                 {i.resumed_at ? null : (
                   <form action={markResumed}>
                     <input type="hidden" name="id" value={i.id} />

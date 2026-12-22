@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test lib/quota.test.ts"
+    "test": "node --experimental-strip-types --test lib/quota.test.ts && node --test collector/logic.test.mjs collector/integration.test.mjs",
+    "collector": "node collector/server.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

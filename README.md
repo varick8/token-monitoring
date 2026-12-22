@@ -84,3 +84,46 @@ Maksimal 500 item per jenis. Satu item yang tidak valid membatalkan seluruh kiri
 - Belum ada pengumpul lokal (hook dan OpenTelemetry Claude Code). Tanpa itu, data pemakaian dan kejadian otomatis belum masuk.
 - Notifikasi browser tidak muncul saat tab tertutup.
 - Akurasi prediksi belum diuji dengan backtest (ST3 dan ST4). Itu butuh data nyata minimal 14 hari.
+
+## Pengumpul lokal (hook dan OpenTelemetry Claude Code)
+
+Pengumpul berjalan di komputer developer, hanya di `127.0.0.1`. Butuh Node.js 22 atau lebih baru. Tidak ada dependensi tambahan.
+
+1. Buat `%USERPROFILE%\.token-monitor\config.json` (Windows) atau `~/.token-monitor/config.json` dari `collector/config.example.json`. Isi `appUrl` dengan domain Vercel, `ingestToken` dengan nilai `INGEST_TOKEN`, dan `localToken` dengan nilai acak lain. Jangan commit berkas ini.
+2. Jalankan pengumpul: `node collector/server.mjs`. Biarkan berjalan. Cek dengan `http://127.0.0.1:4318/health`.
+3. Tambahkan ke `~/.claude/settings.json` (lokasi `hook.mjs` sesuaikan dengan folder repo di komputer Anda):
+
+```json
+{
+  "env": {
+    "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
+    "OTEL_METRICS_EXPORTER": "otlp",
+    "OTEL_LOGS_EXPORTER": "none",
+    "OTEL_EXPORTER_OTLP_PROTOCOL": "http/json",
+    "OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:4318",
+    "OTEL_EXPORTER_OTLP_HEADERS": "Authorization=Bearer <localToken>",
+    "OTEL_LOG_USER_PROMPTS": "0"
+  },
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "node C:/Kerja/token-monitoring/collector/hook.mjs", "timeout": 2 } ] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [ { "type": "command", "command": "node C:/Kerja/token-monitoring/collector/hook.mjs", "timeout": 2 } ] }
+    ],
+    "StopFailure": [
+      { "matcher": "rate_limit", "hooks": [ { "type": "command", "command": "node C:/Kerja/token-monitoring/collector/hook.mjs", "timeout": 2 } ] }
+    ]
+  }
+}
+```
+
+Catatan:
+- Berkas `settings.json` yang sudah ada harus digabung, jangan ditimpa. Simpan cadangannya dulu.
+- Pengaturan ini berlaku untuk semua sesi Claude Code di komputer itu.
+- Pengumpul menerima metrik OTLP/JSON. Jika Claude Code mengirim protobuf, pengumpul menjawab 400. Periksa `OTEL_EXPORTER_OTLP_PROTOCOL`.
+- Pembatalan: hapus blok `env` dan `hooks` yang ditambahkan, lalu hentikan pengumpul.
+
+Uji: `npm test` menjalankan uji logika dan uji integrasi pengumpul dengan penerima tiruan.
+
+Keterbatasan yang belum diuji: format `StopFailure` dideteksi dengan mencari teks `rate_limit` di payload hook, karena dokumentasi belum memastikan nama bidang jenis galat. Uji dengan kejadian sungguhan sebelum mengandalkannya.

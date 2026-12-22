@@ -79,7 +79,7 @@ export async function POST(req: Request) {
   const incidentRows: Record<string, unknown>[] = [];
   for (const [i, raw] of incidentsIn.entries()) {
     const c = raw as Record<string, unknown>;
-    if ((c.quota_type !== '5h' && c.quota_type !== 'weekly') || !isIso(c.exhausted_at)) {
+    if ((c.quota_type !== null && c.quota_type !== undefined && c.quota_type !== '5h' && c.quota_type !== 'weekly') || !isIso(c.exhausted_at)) {
       return json({ error: `incidents[${i}] tidak valid` }, 400);
     }
     if (c.reset_at !== undefined && c.reset_at !== null && !isIso(c.reset_at)) {
@@ -93,7 +93,7 @@ export async function POST(req: Request) {
       names.add(projectName);
     }
     incidentRows.push({
-      quota_type: c.quota_type,
+      quota_type: c.quota_type ?? null, // null: dari hook, kuota belum ditentukan
       exhausted_at: c.exhausted_at,
       reset_at: c.reset_at ?? null,
       source: 'hook',

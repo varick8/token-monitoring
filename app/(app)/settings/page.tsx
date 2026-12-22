@@ -16,10 +16,23 @@ const input = 'mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2
 const card = 'rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200';
 const btn = 'rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700';
 
+const tabs = [
+  { id: 'umum', label: 'Umum' },
+  { id: 'peringatan', label: 'Peringatan' },
+  { id: 'ambang', label: 'Ambang' },
+  { id: 'notifikasi', label: 'Notifikasi' },
+];
+
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
   const { ok, err } = await searchParams;
   const sb = await createClient();
-  const [settings, projects] = await Promise.all([loadSettings(sb), loadProjects(sb)]);
+  const [settings, projects, userRes] = await Promise.all([
+    loadSettings(sb),
+    loadProjects(sb),
+    sb.auth.getUser(),
+  ]);
+  const email = userRes.data.user?.email ?? '';
+  const initials = (email.split('@')[0] || 'TM').slice(0, 2).toUpperCase();
 
   return (
     <div>
@@ -28,38 +41,33 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <p className="text-sm text-slate-500">Ambang, prioritas proyek, rem otomatis, dan kontrol data.</p>
       </header>
 
+      <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200 text-sm">
+        {tabs.map((t) => (
+          <a
+            key={t.id}
+            href={`#${t.id}`}
+            className="whitespace-nowrap border-b-2 border-transparent px-3 pb-2 text-slate-500 hover:text-blue-700 focus:border-blue-600 focus:text-blue-700 focus:outline-none"
+          >
+            {t.label}
+          </a>
+        ))}
+      </nav>
+
       <Flash ok={ok} err={err} />
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <form action={updateThresholds} className={`${card} space-y-4`}>
-          <h2 className="font-semibold">Ambang peringatan</h2>
-          <label className="block text-sm">
-            <span className="text-slate-600">Peringatan (%)</span>
-            <input name="warn" type="number" min={0} max={100} required defaultValue={settings.warn} className={input} />
-          </label>
-          <label className="block text-sm">
-            <span className="text-slate-600">Kritis (%)</span>
-            <input name="critical" type="number" min={0} max={100} required defaultValue={settings.critical} className={input} />
-          </label>
-          <button className={btn}>Simpan ambang</button>
-        </form>
+      <section id="umum" className={`${card} scroll-mt-6`}>
+        <h2 className="font-semibold">Profil</h2>
+        <div className="mt-4 flex items-center gap-4">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-blue-100 text-lg font-semibold text-blue-700">
+            {initials}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium">{email}</p>
+            <p className="text-xs text-slate-500">Akun dibuat oleh admin</p>
+          </div>
+        </div>
 
-        <form action={setBrake} className={`${card} space-y-4`}>
-          <h2 className="font-semibold">Rem otomatis (F7)</h2>
-          <p className="text-sm text-slate-600">
-            Jika aktif dan salah satu kuota mencapai 90%, prompt dari proyek prioritas rendah ditahan. Proyek lain tetap
-            berjalan. Rem hanya bekerja setelah pengumpul lokal terpasang.
-          </p>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="brake" defaultChecked={settings.brake} className="h-4 w-4" />
-            Aktifkan rem otomatis
-          </label>
-          <button className={btn}>Simpan</button>
-        </form>
-      </div>
-
-      <section className={`${card} mt-4`}>
-        <h2 className="font-semibold">Proyek dan prioritas (F4)</h2>
+        <h3 className="mt-6 font-semibold">Proyek dan prioritas (F4)</h3>
         {projects.length === 0 ? (
           <p className="mt-3 text-sm text-slate-500">Belum ada proyek.</p>
         ) : (
@@ -98,6 +106,50 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </select>
           </label>
           <button className={btn}>Tambah</button>
+        </form>
+      </section>
+
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <form id="peringatan" action={setBrake} className={`${card} scroll-mt-6 space-y-4`}>
+          <h2 className="font-semibold">Rem otomatis (F7)</h2>
+          <p className="text-sm text-slate-600">
+            Jika aktif dan salah satu kuota mencapai 90%, prompt dari proyek prioritas rendah ditahan. Proyek lain tetap
+            berjalan. Rem hanya bekerja setelah pengumpul lokal terpasang.
+          </p>
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3">
+            <span className="text-sm">Aktifkan rem otomatis</span>
+            <label className="relative inline-flex cursor-pointer items-center">
+              <input type="checkbox" name="brake" defaultChecked={settings.brake} className="peer sr-only" />
+              <span className="h-6 w-11 rounded-full bg-slate-300 transition peer-checked:bg-blue-600 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-400 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition after:content-[''] peer-checked:after:translate-x-5" />
+            </label>
+          </div>
+          <button className={btn}>Simpan</button>
+        </form>
+
+        <div id="notifikasi" className={`${card} scroll-mt-6 space-y-3`}>
+          <h2 className="font-semibold">Notifikasi</h2>
+          <p className="text-sm text-slate-600">
+            Notifikasi desktop muncul saat halaman Dasbor terbuka. Izin diatur oleh browser Anda. Saat tab ditutup,
+            peringatan tidak terkirim.
+          </p>
+          <p className="text-sm text-slate-600">Notifikasi Email dan Telegram belum tersedia.</p>
+        </div>
+      </div>
+
+      <section id="ambang" className={`${card} mt-4 scroll-mt-6`}>
+        <form action={updateThresholds} className="space-y-4">
+          <h2 className="font-semibold">Ambang peringatan</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-sm">
+              <span className="text-slate-600">Peringatan (%)</span>
+              <input name="warn" type="number" min={0} max={100} required defaultValue={settings.warn} className={input} />
+            </label>
+            <label className="block text-sm">
+              <span className="text-slate-600">Kritis (%)</span>
+              <input name="critical" type="number" min={0} max={100} required defaultValue={settings.critical} className={input} />
+            </label>
+          </div>
+          <button className={btn}>Simpan ambang</button>
         </form>
       </section>
 

@@ -26,8 +26,10 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const isLogin = request.nextUrl.pathname === '/login';
-  if (!user && !isLogin) {
+  const path = request.nextUrl.pathname;
+  const isLogin = path === '/login';
+  const isPublic = isLogin || path === '/'; // beranda publik
+  if (!user && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     return NextResponse.redirect(url);

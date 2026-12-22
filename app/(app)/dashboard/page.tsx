@@ -11,6 +11,7 @@ import {
   type QuotaType,
   type Reading,
 } from '@/lib/quota';
+import { IconClock, IconCalendar, IconAlert } from '@/components/icons';
 import { AlertNotifier, type NotifiableAlert } from '@/components/alert-notifier';
 
 export const dynamic = 'force-dynamic';
@@ -190,7 +191,7 @@ export default async function DashboardPage() {
           <p className="text-xs text-slate-500">{fiveH.dataLabel}</p>
         </StatCard>
 
-        <StatCard title="Reset berikutnya" tone="bg-violet-50" icon={<span className="text-violet-600">◷</span>}>
+        <StatCard title="Reset berikutnya" tone="bg-violet-50" icon={<IconClock className="text-violet-600" />}>
           <p className="mt-1 text-2xl font-bold">
             {resetLeft !== null && resetLeft > 0 ? `${formatDuration(resetLeft)}` : '-'}
           </p>
@@ -199,14 +200,14 @@ export default async function DashboardPage() {
           </p>
         </StatCard>
 
-        <StatCard title="Penggunaan mingguan" tone="bg-emerald-50" icon={<span className="text-emerald-600">▦</span>}>
+        <StatCard title="Penggunaan mingguan" tone="bg-emerald-50" icon={<IconCalendar className="text-emerald-600" />}>
           <p className="mt-1 text-2xl font-bold tabular-nums">
             {weekly.periodEnded || !weekly.latest ? '-' : `${(weekly.estimatedPercent ?? 0).toFixed(1)}%`}
           </p>
           <p className="text-xs text-slate-500">{weekly.dataLabel}</p>
         </StatCard>
 
-        <StatCard title="Kejadian kuota habis" tone="bg-amber-50" icon={<span className="text-amber-500">⚠</span>}>
+        <StatCard title="Kejadian kuota habis" tone="bg-amber-50" icon={<IconAlert className="text-amber-500" />}>
           <p className="mt-1 text-2xl font-bold tabular-nums">{incidents30d}</p>
           <p className="text-xs text-slate-500">30 hari terakhir</p>
         </StatCard>
@@ -228,7 +229,7 @@ export default async function DashboardPage() {
             <ul className="mt-4 space-y-3">
               {alerts.map((a) => (
                 <li key={a.key} className="flex gap-3 rounded-xl bg-slate-50 p-3 text-sm">
-                  <span className="mt-0.5 text-amber-500">⚠</span>
+                  <IconAlert className="mt-0.5 shrink-0 text-amber-500" />
                   <div>
                     <p className="font-medium">{a.title}</p>
                     <p className="text-slate-600">{a.body}</p>
